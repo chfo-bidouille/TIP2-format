@@ -14,7 +14,12 @@
 (function () {
   'use strict';
 
-  const SELECTOR = '.sbb-header, .divider-bottom, .py-3';
+  // --- Masquage permanent ---
+  const style = document.createElement('style');
+  style.textContent = '.meldung-count { display: none !important; }';
+  document.head.appendChild(style);
+
+  const SELECTOR = '.sbb-header, .divider-bottom, .py-3, .sbb-header-lean';
   const THRESHOLD = 50; // pixels avant masquage
   let hidden = false;
 
