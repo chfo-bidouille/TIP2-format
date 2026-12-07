@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         SBB TIP 2 – Masquer l'en-tête au défilement
 // @namespace    http://tampermonkey.net/
-// @version      0.0.7
+// @version      0.0.8
 // @description  Masque .sbb-header, .divider-bottom et .py-3 lors du défilement vertical vers le bas
 // @author       Chfo
 // @match        https://tip2.sbb.ch/*
