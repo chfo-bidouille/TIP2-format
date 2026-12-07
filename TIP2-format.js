@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         SBB TIP 2 – Masquer l'en-tête au défilement
 // @namespace    http://tampermonkey.net/
-// @version      0.0.6
+// @version      0.0.7
 // @description  Masque .sbb-header, .divider-bottom et .py-3 lors du défilement vertical vers le bas
 // @author       Chfo
 // @match        https://tip2.sbb.ch/*
@@ -46,20 +46,18 @@
     }
   }, { passive: true });
 
-  // --- Coloration verte des blocs "pause" / "interruption de travail" ---
-  const PAUSE_REGEX = /pause|interruption de travail/i;
+  // --- Coloration verte des blocs "pause" / "interruption du/de travail" ---
+  const PAUSE_REGEX = /pause|interruption\s+d(e|u)\s+travail/i;
 
   function findBlock(el) {
-    // Remonte jusqu'à un conteneur "bloc" plausible
     let node = el;
     let depth = 0;
-    while (node && node !== document.body && depth < 8) {
+    while (node && node !== document.body && depth < 10) {
       const tag = node.tagName;
       if (tag === 'ARTICLE' || tag === 'SECTION' || tag === 'LI') return node;
       if (tag === 'DIV') {
         const cls = node.className || '';
-        if (/card|item|entry|block|row|schedule|entry-|detail/i.test(cls)) return node;
-        // Si le div a un fond ou une bordure, c'est probablement un bloc
+        if (/card|item|entry|block|row|schedule|detail|schedule-entry/i.test(cls)) return node;
         const cs = getComputedStyle(node);
         if (cs.backgroundColor !== 'rgba(0, 0, 0, 0)' && cs.backgroundColor !== 'transparent') return node;
         if (cs.borderTopWidth !== '0px' || cs.borderBottomWidth !== '0px') return node;
@@ -71,18 +69,27 @@
   }
 
   function highlightPauseBlocks() {
-    const walker = document.createTreeWalker(
-      document.body,
-      NodeFilter.SHOW_TEXT,
-      null
-    );
-
     const targets = new Set();
+
+    // 1) Vérification au niveau des nœuds de texte
+    const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT, null);
     let textNode;
     while ((textNode = walker.nextNode())) {
       if (PAUSE_REGEX.test(textNode.textContent)) {
         const block = findBlock(textNode.parentElement);
         if (block) targets.add(block);
+      }
+    }
+
+    // 2) Fallback : texte fragmenté en plusieurs nœuds → vérifier les éléments
+    if (targets.size === 0) {
+      const els = document.querySelectorAll('h1, h2, h3, h4, h5, h6, p, span, div, td, th, li, a');
+      for (const el of els) {
+        if (el.children.length > 3) continue; // éviter les conteneurs trop larges
+        if (PAUSE_REGEX.test(el.textContent)) {
+          const block = findBlock(el);
+          if (block) targets.add(block);
+        }
       }
     }
 
@@ -93,7 +100,7 @@
     });
   }
 
-  // --- MutationObserver unique ---
+  // --- MutationObserver ---
   const observer = new MutationObserver(() => {
     if (hidden) {
       document.querySelectorAll(SELECTOR).forEach(el => {
@@ -103,6 +110,10 @@
     highlightPauseBlocks();
   });
 
+  observer.observe(document.body, { childList: true, subtree: true });
+
+  highlightPauseBlocks();
+})();
   observer.observe(document.body, { childList: true, subtree: true });
 
   // Premier passage
