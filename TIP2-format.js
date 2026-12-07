@@ -47,7 +47,7 @@
   }, { passive: true });
 
   // --- Coloration verte des blocs "pause" / "interruption du/de travail" ---
-  const PAUSE_REGEX = /pause|interruption\s+d(e|u)\s+travail/i;
+  const PAUSE_REGEX = /pause|interruption/i;
 
   function findBlock(el) {
     let node = el;
