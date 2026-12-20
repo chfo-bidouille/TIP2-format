@@ -1,8 +1,8 @@
 // ==UserScript==
 // @name         SBB TIP 2 – Masquer l'en-tête au défilement
 // @namespace    http://tampermonkey.net/
-// @version      0.0.8
-// @description  Masque .sbb-header, .divider-bottom et .py-3 lors du défilement vertical vers le bas
+// @version      0.0.9
+// @description  Masque .sbb-header, .divider-bottom et .py-3 au défilement ; masque .meldung-count ; colorie en vert les blocs contenant "Pause" ou "Interruption de travail"
 // @author       Chfo
 // @match        https://tip2.sbb.ch/*
 // @grant        none
@@ -46,57 +46,28 @@
     }
   }, { passive: true });
 
-  // --- Coloration verte des blocs "pause" / "interruption du/de travail" ---
-  const PAUSE_REGEX = /pause|interruption/i;
-
-  function findBlock(el) {
-    let node = el;
-    let depth = 0;
-    while (node && node !== document.body && depth < 10) {
-      const tag = node.tagName;
-      if (tag === 'ARTICLE' || tag === 'SECTION' || tag === 'LI') return node;
-      if (tag === 'DIV') {
-        const cls = node.className || '';
-        if (/card|item|entry|block|row|schedule|detail|schedule-entry/i.test(cls)) return node;
-        const cs = getComputedStyle(node);
-        if (cs.backgroundColor !== 'rgba(0, 0, 0, 0)' && cs.backgroundColor !== 'transparent') return node;
-        if (cs.borderTopWidth !== '0px' || cs.borderBottomWidth !== '0px') return node;
-      }
-      node = node.parentElement;
-      depth++;
-    }
-    return el.parentElement || el;
-  }
+  // --- Coloration verte des blocs "Pause" / "Interruption de travail" ---
+  const PAUSE_REGEX = /pause|interruption\s+de\s+travail/i;
+  const BLOCK_CLASS = 'tip2-main-container-padding-no-h1 tip2-font-small';
 
   function highlightPauseBlocks() {
+    const spans = document.querySelectorAll('span');
     const targets = new Set();
 
-    // 1) Vérification au niveau des nœuds de texte
-    const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT, null);
-    let textNode;
-    while ((textNode = walker.nextNode())) {
-      if (PAUSE_REGEX.test(textNode.textContent)) {
-        const block = findBlock(textNode.parentElement);
-        if (block) targets.add(block);
-      }
+    for (const span of spans) {
+      if (!PAUSE_REGEX.test(span.textContent)) continue;
+
+      // Récupère l'attribut _ngcontent-* du span
+      const ngAttr = Array.from(span.attributes).find(a => a.name.startsWith('_ngcontent-'));
+      if (!ngAttr) continue;
+
+      // Cherche le div parent avec la même valeur _ngcontent et la classe cible
+      const div = document.querySelector(`div.${BLOCK_CLASS.split(' ').join('.')}[${ngAttr.name}="${ngAttr.value}"]`);
+      if (div) targets.add(div);
     }
 
-    // 2) Fallback : texte fragmenté en plusieurs nœuds → vérifier les éléments
-    if (targets.size === 0) {
-      const els = document.querySelectorAll('h1, h2, h3, h4, h5, h6, p, span, div, td, th, li, a');
-      for (const el of els) {
-        if (el.children.length > 3) continue; // éviter les conteneurs trop larges
-        if (PAUSE_REGEX.test(el.textContent)) {
-          const block = findBlock(el);
-          if (block) targets.add(block);
-        }
-      }
-    }
-
-    targets.forEach(block => {
-      block.style.backgroundColor = '#d4edda';
-      block.style.borderLeft = '4px solid #00973b';
-      block.style.transition = 'background-color 0.2s';
+    targets.forEach(div => {
+      div.style.backgroundColor = 'green';
     });
   }
 
@@ -112,10 +83,5 @@
 
   observer.observe(document.body, { childList: true, subtree: true });
 
-  highlightPauseBlocks();
-})();
-  observer.observe(document.body, { childList: true, subtree: true });
-
-  // Premier passage
   highlightPauseBlocks();
 })();
