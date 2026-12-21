@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         TIP 2
 // @namespace    http://tampermonkey.net/
-// @version      1.6
+// @version      1.7
 // @description  Améliore l'affichage de TIP2
 // @author       Chfo
 // @match        https://tip2.sbb.ch/*
@@ -12,8 +12,24 @@
 (function () {
   'use strict';
 
-    // --- Blocage du rechargement auto ---
-  window.location.reload = () => {};
+// --- Blocage du rechargement auto ---
+  try {
+    const _reload = window.location.reload.bind(window.location);
+    Object.defineProperty(window.location, 'reload', {
+      value: () => {},
+      writable: false,
+      configurable: false
+    });
+  } catch (e) {
+    // Fallback : intercepte via un listener sur beforeunload
+    window.addEventListener('beforeunload', (e) => {
+      // Si la page tente de se recharger, on annule
+      if (!window._manualReload) {
+        e.preventDefault();
+        e.returnValue = '';
+      }
+    });
+  }
 
   // --- Masquage permanent ---
   const style = document.createElement('style');
