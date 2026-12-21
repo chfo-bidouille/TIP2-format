@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         TIP 2
 // @namespace    http://tampermonkey.net/
-// @version      1.3
+// @version      1.4
 // @description  Améliore l'affichage de TIP2
 // @author       Chfo
 // @match        https://tip2.sbb.ch/*
@@ -20,8 +20,9 @@
   // --- Coloration des blocs ---
   const RULES = [
     { regex: /pause/i, color: '#7FFFD4' },
-      { regex: /interruption\s+du\s+travail/i, color: '#00FFFF' },
-    { regex: /temps\s+pour\s+activités\s+annexes/i, color: '#FF00FF' },
+    { regex: /interruption\s+du\s+travail/i, color: '#00FFFF' },
+    { regex: /course\s+haut\s+le\s+pied/i, bordercolor: '#F54927' },
+    { regex: /temps\s+pour\s+activités\s+annexes/i, color: '#FCC6BB' },
   ];
 
   function highlight() {
@@ -34,7 +35,12 @@
         if (rule.regex.test(text)) {
           const block = span.closest('tip2-tour-zug-block-leistung');
           if (block) {
-            block.style.backgroundColor = rule.color;
+            if (rule.color) {
+              block.style.backgroundColor = rule.color;
+            }
+            if (rule.bordercolor) {
+              block.style.border = '3px solid ' + rule.bordercolor;
+            }
           }
           break;
         }
@@ -74,8 +80,4 @@
   highlight();
 
     setInterval(() => { window.location.reload(); }, 300_000);
-})();
-  observer.observe(document.body, { childList: true, subtree: true });
-
-  highlightPauseBlocks();
 })();
