@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         TIP 2
 // @namespace    http://tampermonkey.net/
-// @version      1.4
+// @version      1.6
 // @description  Améliore l'affichage de TIP2
 // @author       Chfo
 // @match        https://tip2.sbb.ch/*
@@ -12,7 +12,10 @@
 (function () {
   'use strict';
 
-      // --- Masquage permanent ---
+    // --- Blocage du rechargement auto ---
+  window.location.reload = () => {};
+
+  // --- Masquage permanent ---
   const style = document.createElement('style');
   style.textContent = '.meldung-count { display: none !important; }';
   document.head.appendChild(style);
@@ -48,7 +51,45 @@
     }
   }
 
-// --- Masquage au défilement ---
+  // --- Mise en évidence du prochain bloc selon l'heure ---
+  function highlightNextBlock() {
+    const now = new Date();
+    const nowMinutes = now.getHours() * 60 + now.getMinutes();
+
+    // Récupère tous les spans d'heure
+    const timeSpans = document.querySelectorAll('span.tip2-font-bold.p-0');
+    let nextBlock = null;
+    let nextTime = Infinity;
+
+    timeSpans.forEach(span => {
+      const match = span.textContent.trim().match(/^(\d{1,2}):(\d{2})$/);
+      if (!match) return;
+
+      const h = parseInt(match[1], 10);
+      const m = parseInt(match[2], 10);
+      const blockMinutes = h * 60 + m;
+
+      // Prochain bloc strictement après l'heure actuelle
+      if (blockMinutes > nowMinutes && blockMinutes < nextTime) {
+        nextTime = blockMinutes;
+        nextBlock = span.closest('tip2-tour-zug-block-leistung');
+      }
+    });
+
+    // Réinitialise les bordures "next" précédentes
+    document.querySelectorAll('tip2-tour-zug-block-leistung[data-next-block]').forEach(el => {
+      el.removeAttribute('data-next-block');
+      el.style.outline = '';
+    });
+
+    if (nextBlock) {
+      nextBlock.setAttribute('data-next-block', 'true');
+      nextBlock.style.outline = '3px solid #FFD700';
+      nextBlock.style.outlineOffset = '-3px';
+    }
+  }
+
+  // --- Masquage au défilement ---
   const SELECTOR = '.sbb-header, .divider-bottom, .py-3';
   const THRESHOLD = 50;
   let hidden = false;
@@ -74,10 +115,19 @@
     }
   }, { passive: true });
 
-  const observer = new MutationObserver(() => highlight());
+  // --- Observers & timers ---
+  const observer = new MutationObserver(() => {
+    highlight();
+    highlightNextBlock();
+  });
   observer.observe(document.body, { childList: true, subtree: true });
 
   highlight();
+  highlightNextBlock();
 
-    setInterval(() => { window.location.reload(); }, 300_000);
+  // Re-évalue le "prochain bloc" chaque minute
+  setInterval(highlightNextBlock, 60_000);
+
+  // Rechargement auto toutes les 5 minutes
+  //setInterval(() => { window.location.reload(); }, 300_000);
 })();
