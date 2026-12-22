@@ -23,6 +23,7 @@
     { regex: /interruption\s+du\s+travail/i, color: '#00FFFF' },
     { regex: /course\s+haut\s+le\s+pied/i, bordercolor: '#F54927' },
     { regex: /temps\s+pour\s+activités\s+annexes/i, color: '#FCC6BB' },
+    { regex: /temps\s+de\s+marche/i, color: '#D8F999' },
   ];
 
   function highlight() {
