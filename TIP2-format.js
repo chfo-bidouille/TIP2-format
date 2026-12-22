@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         TIP 2
 // @namespace    http://tampermonkey.net/
-// @version      1.8
+// @version      1.9
 // @description  Améliore l'affichage de TIP2
 // @author       Chfo
 // @match        https://tip2.sbb.ch/*
@@ -11,25 +11,6 @@
 
 (function () {
   'use strict';
-
-// --- Blocage du rechargement auto ---
-  let manualReload = false;
-
-  window.addEventListener('beforeunload', (e) => {
-    if (!manualReload) {
-      e.preventDefault();
-      e.returnValue = '';
-    }
-  });
-
-  // Raccourci : Ctrl+Maj+R pour recharger sans avertissement
-  window.addEventListener('keydown', (e) => {
-    if (e.key === 'F5' || (e.ctrlKey && e.shiftKey && e.key === 'r')) {
-      e.preventDefault();
-      manualReload = true;
-      window.location.reload();
-    }
-  });
 
   // --- Masquage permanent du badge de notification---
   const style = document.createElement('style');
@@ -145,5 +126,5 @@
   setInterval(highlightNextBlock, 60_000);
 
   // Rechargement auto toutes les 5 minutes
-  //setInterval(() => { window.location.reload(); }, 300_000);
+  setInterval(() => { window.location.reload(); }, 300_000);
 })();
