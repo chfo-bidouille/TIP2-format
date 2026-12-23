@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         TIP 2
 // @namespace    http://tampermonkey.net/
-// @version      1.9.1
+// @version      1.92
 // @description  Améliore l'affichage de TIP2
 // @author       Chfo
 // @match        https://tip2.sbb.ch/*
@@ -87,31 +87,14 @@
     }
   }
 
-  // --- Masquage au défilement ---
-  const SELECTOR = '.sbb-header, .divider-bottom, .py-3';
-  const THRESHOLD = 50;
-  let hidden = false;
+  // --- Masquage permanent des blocs du haut---
+  const styleHide = document.createElement('style');
+  styleHide.textContent = `
+    .meldung-count { display: none !important; }
+    .sbb-header, .divider-bottom, .py-3 { display: none !important; }
+  `;
+  document.head.appendChild(styleHide);
 
-  function applyScrollState() {
-    const shouldHide = window.scrollY > THRESHOLD;
-    if (shouldHide === hidden) return;
-    hidden = shouldHide;
-
-    document.querySelectorAll(SELECTOR).forEach(el => {
-      el.style.display = hidden ? 'none' : '';
-    });
-  }
-
-  let ticking = false;
-  window.addEventListener('scroll', () => {
-    if (!ticking) {
-      requestAnimationFrame(() => {
-        applyScrollState();
-        ticking = false;
-      });
-      ticking = true;
-    }
-  }, { passive: true });
 
   // --- Observers & timers ---
   const observer = new MutationObserver(() => {
