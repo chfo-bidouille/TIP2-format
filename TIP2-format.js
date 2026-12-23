@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         TIP 2
 // @namespace    http://tampermonkey.net/
-// @version      1.94
+// @version      2.0
 // @description  Améliore l'affichage de TIP2
 // @author       Chfo
 // @match        https://tip2.sbb.ch/*
@@ -145,7 +145,12 @@
 
         div.textContent = `Temps libre (${gap} min) — ${eH}:${String(eM).padStart(2, '0')} → ${sH}:${String(sM).padStart(2, '0')}`;
 
-        entries[i + 1].block.parentNode.insertBefore(div, entries[i + 1].block);
+        //entries[i + 1].block.parentNode.insertBefore(div, entries[i + 1].block);
+
+          // Avant : entries[i + 1].block.parentNode.insertBefore(div, entries[i + 1].block);
+        // Après : insérer avant le <div class="flex flex-col"> parent
+        const outerWrapper = entries[i + 1].block.parentNode.parentNode;
+        outerWrapper.insertBefore(div, outerWrapper.firstChild);
       }
     }
   }
