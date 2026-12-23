@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         TIP 2
 // @namespace    http://tampermonkey.net/
-// @version      1.92
+// @version      1.94
 // @description  Améliore l'affichage de TIP2
 // @author       Chfo
 // @match        https://tip2.sbb.ch/*
@@ -12,9 +12,12 @@
 (function () {
   'use strict';
 
-  // --- Masquage permanent du badge de notification---
+  // --- Masquage permanent ---
   const style = document.createElement('style');
-  style.textContent = '.meldung-count { display: none !important; }';
+  style.textContent = `
+    .meldung-count { display: none !important; }
+    .sbb-header, .divider-bottom, .py-3 { display: none !important; }
+  `;
   document.head.appendChild(style);
 
   // --- Coloration des blocs ---
@@ -25,6 +28,19 @@
     { regex: /temps\s+pour\s+activités\s+annexes/i, color: '#FCC6BB' },
     { regex: /temps\s+de\s+marche/i, color: '#D8F999' },
   ];
+
+  let running = false;
+
+  function process() {
+    if (running) return;
+    running = true;
+
+    highlight();
+    highlightNextBlock();
+    insertFreeTime();
+
+    running = false;
+  }
 
   function highlight() {
     const spans = document.querySelectorAll('span');
@@ -49,12 +65,10 @@
     }
   }
 
-  // --- Mise en évidence du prochain bloc selon l'heure ---
   function highlightNextBlock() {
     const now = new Date();
     const nowMinutes = now.getHours() * 60 + now.getMinutes();
 
-    // Récupère tous les spans d'heure
     const timeSpans = document.querySelectorAll('span.tip2-font-bold.p-0');
     let nextBlock = null;
     let nextTime = Infinity;
@@ -67,14 +81,12 @@
       const m = parseInt(match[2], 10);
       const blockMinutes = h * 60 + m;
 
-      // Prochain bloc strictement après l'heure actuelle
       if (blockMinutes > nowMinutes && blockMinutes < nextTime) {
         nextTime = blockMinutes;
         nextBlock = span.closest('tip2-tour-zug-block-leistung');
       }
     });
 
-    // Réinitialise les bordures "next" précédentes
     document.querySelectorAll('tip2-tour-zug-block-leistung[data-next-block]').forEach(el => {
       el.removeAttribute('data-next-block');
       el.style.outline = '';
@@ -87,28 +99,67 @@
     }
   }
 
-  // --- Masquage permanent des blocs du haut---
-  const styleHide = document.createElement('style');
-  styleHide.textContent = `
-    .meldung-count { display: none !important; }
-    .sbb-header, .divider-bottom, .py-3 { display: none !important; }
-  `;
-  document.head.appendChild(styleHide);
+  function insertFreeTime() {
+    document.querySelectorAll('.tip2-free-time').forEach(el => el.remove());
 
+    const blocks = Array.from(document.querySelectorAll('tip2-tour-zug-block-leistung'));
+    if (blocks.length < 2) return;
 
-  // --- Observers & timers ---
+    const entries = [];
+
+    for (const block of blocks) {
+      const timeSpan = block.querySelector('span.tip2-font-bold.p-0');
+      if (!timeSpan) continue;
+
+      const timeMatch = timeSpan.textContent.trim().match(/^(\d{1,2}):(\d{2})$/);
+      if (!timeMatch) continue;
+
+      const startMin = parseInt(timeMatch[1], 10) * 60 + parseInt(timeMatch[2], 10);
+
+      const durSpan = block.querySelector('span.zug-block-time-duration');
+      if (!durSpan) continue;
+
+      const t = durSpan.textContent.trim();
+      let h = 0, m = 0;
+      const hMatch = t.match(/(\d+)\s*h/i);
+      const mMatch = t.match(/(\d+)\s*'/);
+      if (hMatch) h = parseInt(hMatch[1], 10);
+      if (mMatch) m = parseInt(mMatch[1], 10);
+      const duration = h * 60 + m;
+      if (duration === 0) continue;
+
+      entries.push({ block, startMin, endMin: startMin + duration });
+    }
+
+    for (let i = 0; i < entries.length - 1; i++) {
+      const gap = entries[i + 1].startMin - entries[i].endMin;
+      if (gap > 0) {
+        const div = document.createElement('div');
+        div.className = 'tip2-free-time';
+        div.style.cssText = 'background:#1a237e;color:#fff;padding:8px 16px;margin:4px 0;font-weight:bold;text-align:center;';
+
+        const sH = Math.floor(entries[i + 1].startMin / 60);
+        const sM = entries[i + 1].startMin % 60;
+        const eH = Math.floor(entries[i].endMin / 60);
+        const eM = entries[i].endMin % 60;
+
+        div.textContent = `Temps libre (${gap} min) — ${eH}:${String(eM).padStart(2, '0')} → ${sH}:${String(sM).padStart(2, '0')}`;
+
+        entries[i + 1].block.parentNode.insertBefore(div, entries[i + 1].block);
+      }
+    }
+  }
+
+  // --- Observer avec debounce ---
+  let debounceTimer = null;
   const observer = new MutationObserver(() => {
-    highlight();
-    highlightNextBlock();
+    clearTimeout(debounceTimer);
+    debounceTimer = setTimeout(process, 200);
   });
   observer.observe(document.body, { childList: true, subtree: true });
 
-  highlight();
-  highlightNextBlock();
+  process();
 
-  // Re-évalue le "prochain bloc" chaque minute
   setInterval(highlightNextBlock, 60_000);
-
-  // Rechargement auto toutes les 5 minutes
   setInterval(() => { window.location.reload(); }, 300_000);
 })();
