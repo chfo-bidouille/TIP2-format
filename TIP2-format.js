@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         TIP 2
 // @namespace    http://tampermonkey.net/
-// @version      2.5
+// @version      2.6
 // @description  Améliore l'affichage de TIP2
 // @author       Chfo
 // @match        https://tip2.sbb.ch/*
@@ -161,26 +161,53 @@
   function notifyNextBlock() {
     const nextEl = document.querySelector('tip2-tour-zug-block-leistung[data-next-block]');
     if (!nextEl) return;
-
-    // Ne re-notifie que si le bloc a changé
     if (nextEl === lastNotifiedBlock) return;
     lastNotifiedBlock = nextEl;
 
-    // Extrait le contenu texte du bloc
-    const text = nextEl.textContent.replace(/\s+/g, ' ').trim();
-
-    // Met à jour le titre de l'onglet (visible dans certaines notifications)
+    // Heure
     const timeSpan = nextEl.querySelector('span.tip2-font-bold.p-0');
-    const time = timeSpan ? timeSpan.textContent.trim() : '';
-    document.title = `⏱ ${time} | ${text.substring(0, 60)}`;
+    const time = timeSpan ? timeSpan.textContent.trim() : '??:??';
 
-    // Notification web (Android : visible sur écran verrouillé)
+    // Durée
+    const durSpan = nextEl.querySelector('span.zug-block-time-duration');
+    const duration = durSpan ? durSpan.textContent.trim() : '';
+
+    // Tâche (premier span dans la zone leistung)
+    const leistungDiv = nextEl.querySelector('[leistung]');
+    let task = '';
+    if (leistungDiv) {
+      const taskSpans = leistungDiv.querySelectorAll('span');
+      for (const s of taskSpans) {
+        const t = s.textContent.trim();
+        if (t && t.length > 2) { task = t; break; }
+      }
+    }
+
+    // Ligne / trajet (div ng-star-inserted dans la zone leistung)
+    let route = '';
+    if (leistungDiv) {
+      const routeDivs = leistungDiv.querySelectorAll('.ng-star-inserted');
+      for (const d of routeDivs) {
+        const t = d.textContent.trim();
+        if (t && t.includes('-') && t.length > 5) { route = t; break; }
+      }
+    }
+
+    // Construit le message
+    let body = `${time} (${duration})`;
+    if (task) body += `\n${task}`;
+    if (route) body += `\n${route}`;
+
+    // Titre de l'onglet
+    document.title = `⏱ ${time} | ${task || 'Prochain'}`;
+
+    // Notification web
     if ('Notification' in window) {
       if (Notification.permission === 'granted') {
         try {
           const n = new Notification(`Prochain : ${time}`, {
-            body: text.substring(0, 200),
-            tag: 'tip2-next-block',  // remplace la notification précédente
+            body: body,
+            tag: 'tip2-next-block',
             renotify: true,
           });
           n.onclick = () => { window.focus(); n.close(); };
