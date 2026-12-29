@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         TIP 2
 // @namespace    http://tampermonkey.net/
-// @version      2.3.1
+// @version      2.4
 // @description  Améliore l'affichage de TIP2
 // @author       Chfo
 // @match        https://tip2.sbb.ch/*
