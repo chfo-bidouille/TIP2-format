@@ -155,6 +155,42 @@
     }
   }
 
+// --- Notification du prochain bloc ---
+  let lastNotifiedBlock = null;
+
+  function notifyNextBlock() {
+    const nextEl = document.querySelector('tip2-tour-zug-block-leistung[data-next-block]');
+    if (!nextEl) return;
+
+    // Ne re-notifie que si le bloc a changé
+    if (nextEl === lastNotifiedBlock) return;
+    lastNotifiedBlock = nextEl;
+
+    // Extrait le contenu texte du bloc
+    const text = nextEl.textContent.replace(/\s+/g, ' ').trim();
+
+    // Met à jour le titre de l'onglet (visible dans certaines notifications)
+    const timeSpan = nextEl.querySelector('span.tip2-font-bold.p-0');
+    const time = timeSpan ? timeSpan.textContent.trim() : '';
+    document.title = `⏱ ${time} | ${text.substring(0, 60)}`;
+
+    // Notification web (Android : visible sur écran verrouillé)
+    if ('Notification' in window) {
+      if (Notification.permission === 'granted') {
+        try {
+          const n = new Notification(`Prochain : ${time}`, {
+            body: text.substring(0, 200),
+            tag: 'tip2-next-block',  // remplace la notification précédente
+            renotify: true,
+          });
+          n.onclick = () => { window.focus(); n.close(); };
+        } catch (e) {}
+      } else if (Notification.permission !== 'denied') {
+        Notification.requestPermission();
+      }
+    }
+  }
+  
   // --- Observer avec debounce ---
   let debounceTimer = null;
   const observer = new MutationObserver(() => {
@@ -163,7 +199,17 @@
   });
   observer.observe(document.body, { childList: true, subtree: true });
 
-  process();
+  function process() {
+    if (running) return;
+    running = true;
+
+    highlight();
+    highlightNextBlock();
+    insertFreeTime();
+    notifyNextBlock();
+
+    running = false;
+  }
 
   setInterval(highlightNextBlock, 60_000);
   setInterval(() => { window.location.reload(); }, 300_000);
