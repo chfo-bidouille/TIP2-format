@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         TIP 2
 // @namespace    http://tampermonkey.net/
-// @version      2.6
+// @version      2.7
 // @description  Améliore l'affichage de TIP2
 // @author       Chfo
 // @match        https://tip2.sbb.ch/*
@@ -155,59 +155,76 @@
     }
   }
 
-// --- Notification du prochain bloc ---
-  let lastNotifiedBlock = null;
+// --- Notification des 3 prochains blocs ---
+  let lastNotifiedKey = '';
 
-  function notifyNextBlock() {
-    const nextEl = document.querySelector('tip2-tour-zug-block-leistung[data-next-block]');
-    if (!nextEl) return;
-    if (nextEl === lastNotifiedBlock) return;
-    lastNotifiedBlock = nextEl;
+  function notifyNextBlocks() {
+    const now = new Date();
+    const nowMinutes = now.getHours() * 60 + now.getMinutes();
 
-    // Heure
-    const timeSpan = nextEl.querySelector('span.tip2-font-bold.p-0');
-    const time = timeSpan ? timeSpan.textContent.trim() : '??:??';
+    const timeSpans = document.querySelectorAll('span.tip2-font-bold.p-0');
+    const upcoming = [];
 
-    // Durée
-    const durSpan = nextEl.querySelector('span.zug-block-time-duration');
-    const duration = durSpan ? durSpan.textContent.trim() : '';
+    timeSpans.forEach(span => {
+      const match = span.textContent.trim().match(/^(\d{1,2}):(\d{2})$/);
+      if (!match) return;
 
-    // Tâche (premier span dans la zone leistung)
-    const leistungDiv = nextEl.querySelector('[leistung]');
-    let task = '';
-    if (leistungDiv) {
-      const taskSpans = leistungDiv.querySelectorAll('span');
-      for (const s of taskSpans) {
-        const t = s.textContent.trim();
-        if (t && t.length > 2) { task = t; break; }
+      const h = parseInt(match[1], 10);
+      const m = parseInt(match[2], 10);
+      const blockMinutes = h * 60 + m;
+
+      if (blockMinutes > nowMinutes && upcoming.length < 3) {
+        const block = span.closest('tip2-tour-zug-block-leistung');
+        if (block) upcoming.push({ block, time: `${h}:${String(m).padStart(2, '0')}` });
       }
-    }
+    });
 
-    // Ligne / trajet (div ng-star-inserted dans la zone leistung)
-    let route = '';
-    if (leistungDiv) {
-      const routeDivs = leistungDiv.querySelectorAll('.ng-star-inserted');
-      for (const d of routeDivs) {
-        const t = d.textContent.trim();
-        if (t && t.includes('-') && t.length > 5) { route = t; break; }
+    if (upcoming.length === 0) return;
+
+    // Clé pour éviter de re-notifier le même ensemble
+    const key = upcoming.map(u => u.time).join(',');
+    if (key === lastNotifiedKey) return;
+    lastNotifiedKey = key;
+
+    // Construit le body
+    const lines = upcoming.map(u => {
+      const { block, time } = u;
+
+      const durSpan = block.querySelector('span.zug-block-time-duration');
+      const duration = durSpan ? durSpan.textContent.trim() : '';
+
+      const leistungDiv = block.querySelector('[leistung]');
+      let task = '';
+      if (leistungDiv) {
+        for (const s of leistungDiv.querySelectorAll('span')) {
+          const t = s.textContent.trim();
+          if (t && t.length > 2) { task = t; break; }
+        }
       }
-    }
 
-    // Construit le message
-    let body = `${time} (${duration})`;
-    if (task) body += `\n${task}`;
-    if (route) body += `\n${route}`;
+      let route = '';
+      if (leistungDiv) {
+        for (const d of leistungDiv.querySelectorAll('.ng-star-inserted')) {
+          const t = d.textContent.trim();
+          if (t && t.includes('-') && t.length > 5) { route = t; break; }
+        }
+      }
 
-    // Titre de l'onglet
-    document.title = `⏱ ${time} | ${task || 'Prochain'}`;
+      let line = `${time} (${duration})`;
+      if (task) line += ` — ${task}`;
+      if (route) line += `\n    ${route}`;
+      return line;
+    });
 
-    // Notification web
+    const body = lines.join('\n\n');
+    document.title = `⏱ ${upcoming[0].time} | ${upcoming.slice(1).map(u => u.time).join(' / ')}`;
+
     if ('Notification' in window) {
       if (Notification.permission === 'granted') {
         try {
-          const n = new Notification(`Prochain : ${time}`, {
+          const n = new Notification(`Prochains : ${upcoming.map(u => u.time).join(' / ')}`, {
             body: body,
-            tag: 'tip2-next-block',
+            tag: 'tip2-next-blocks',
             renotify: true,
           });
           n.onclick = () => { window.focus(); n.close(); };
@@ -233,7 +250,7 @@
     highlight();
     highlightNextBlock();
     insertFreeTime();
-    notifyNextBlock();
+    notifyNextBlocks();
 
     running = false;
   }
