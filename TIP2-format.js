@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         TIP 2
 // @namespace    http://tampermonkey.net/
-// @version      2.0
+// @version      2.1
 // @description  Améliore l'affichage de TIP2
 // @author       Chfo
 // @match        https://tip2.sbb.ch/*
@@ -16,7 +16,7 @@
   const style = document.createElement('style');
   style.textContent = `
     .meldung-count { display: none !important; }
-    .sbb-header, .divider-bottom, .py-3 { display: none !important; }
+    .py-3 { display: none !important; }
   `;
   document.head.appendChild(style);
 
