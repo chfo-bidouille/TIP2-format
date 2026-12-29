@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         TIP 2
 // @namespace    http://tampermonkey.net/
-// @version      2.3
+// @version      2.3.1
 // @description  Améliore l'affichage de TIP2
 // @author       Chfo
 // @match        https://tip2.sbb.ch/*
@@ -24,8 +24,8 @@
   const RULES = [
     { regex: /pause/i, color: '#7FFFD4' },
     { regex: /interruption\s+du\s+travail/i, color: '#00FFFF' },
-    { regex: /course\s+haut\s+le\s+pied/i, color: '#F54927' },
-    { regex: /temps\s+pour\s+activités\s+annexes/i, bordercolor: '#FCC6BB' },
+    { regex: /course\s+haut\s+le\s+pied/i, color: '#FCC6BB' },
+    { regex: /temps\s+pour\s+activités\s+annexes/i, bordercolor: '#F54927' },
     { regex: /temps\s+de\s+marche/i, color: '#D8F999' },
   ];
 
